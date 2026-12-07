@@ -1,0 +1,318 @@
+name: Release & Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Release mode: 'prerelease' (cut vX.Y.Z-rc.N for Staging) or 'promote' (zero-rebuild promote to Production)"
+        required: true
+        default: "prerelease"
+        type: choice
+        options:
+          - prerelease
+          - promote
+      bump:
+        description: "Version bump (used when mode is 'prerelease' and version_override is empty)"
+        required: true
+        default: "prerelease"
+        type: choice
+        options:
+          - prerelease
+          - patch
+          - minor
+          - major
+      version_override:
+        description: "Optional version override (e.g. '2.2.0-rc.1' in prerelease mode, or source RC tag 'v2.2.0-rc.2' in promote mode)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  IMAGE_REPO: ghcr.io/esa-earthcode/portal
+
+jobs:
+  release:
+    name: ${{ inputs.mode == 'promote' && 'Promote RC to Production' || 'Cut Staging RC Pre-release' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Validate release branch
+        run: |
+          BRANCH="${GITHUB_REF_NAME}"
+          if [[ "${BRANCH}" != "main" && "${BRANCH}" != hotfix/* ]]; then
+            echo "::error::Releases must be run from 'main' or a 'hotfix/*' branch (current branch: '${BRANCH}')."
+            exit 1
+          fi
+
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install git-cliff
+        uses: taiki-e/install-action@v2
+        with:
+          tool: git-cliff@2
+
+      - name: Configure Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      # =========================================================================
+      # MODE 1: PRERELEASE (Cut vX.Y.Z-rc.N for Staging)
+      # =========================================================================
+      - name: Compute RC version and update package files
+        if: inputs.mode == 'prerelease'
+        id: prerelease_version
+        env:
+          BUMP: ${{ inputs.bump }}
+          VERSION_OVERRIDE: ${{ inputs.version_override }}
+        run: |
+          TARGET_VERSION="$(node -e '
+            const fs = require("fs");
+            const { execFileSync } = require("child_process");
+            const pkg = JSON.parse(fs.readFileSync("./package.json", "utf8"));
+            const current = pkg.version;
+            const bump = process.env.BUMP || "prerelease";
+            const override = (process.env.VERSION_OVERRIDE || "").trim().replace(/^v/, "");
+
+            if (override) {
+              if (!/^\d+\.\d+\.\d+-rc\.\d+$/.test(override)) {
+                console.error("Invalid version_override for prerelease mode: " + override + " (expected X.Y.Z-rc.N)");
+                process.exit(1);
+              }
+              console.log(override);
+              process.exit(0);
+            }
+
+            const m = current.match(/^(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?$/);
+            if (!m) {
+              console.error("Unsupported current package.json version format: " + current);
+              process.exit(1);
+            }
+            const major = Number(m[1]);
+            const minor = Number(m[2]);
+            const patch = Number(m[3]);
+            const rc = m[4] !== undefined ? Number(m[4]) : null;
+
+            let next;
+            if (rc !== null) {
+              if (bump === "prerelease") {
+                next = `${major}.${minor}.${patch}-rc.${rc + 1}`;
+              } else if (bump === "patch") {
+                next = `${major}.${minor}.${patch + 1}-rc.1`;
+              } else if (bump === "minor") {
+                next = `${major}.${minor + 1}.0-rc.1`;
+              } else if (bump === "major") {
+                next = `${major + 1}.0.0-rc.1`;
+              }
+            } else {
+              // Clean stable X.Y.Z -> preminor / prepatch / premajor starting at -rc.1
+              const npmBump =
+                bump === "major" ? "premajor" :
+                bump === "minor" ? "preminor" :
+                "prepatch";
+              execFileSync("npm", ["version", npmBump, "--preid=rc", "--no-git-tag-version"], { stdio: "ignore" });
+              const updated = JSON.parse(fs.readFileSync("./package.json", "utf8")).version;
+              next = updated.replace(/-rc\.0$/, "-rc.1");
+            }
+            console.log(next);
+          ')"
+
+          TAG="v${TARGET_VERSION}"
+          if git rev-parse "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::Git tag '${TAG}' already exists."
+            exit 1
+          fi
+
+          npm version "${TARGET_VERSION}" --no-git-tag-version --allow-same-version
+          echo "version=${TARGET_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Prepared pre-release version ${TAG}"
+
+      - name: Install dependencies and build VitePress site
+        if: inputs.mode == 'prerelease'
+        run: |
+          npm ci
+          npm run build
+
+      - name: Commit, tag, and push RC pre-release
+        if: inputs.mode == 'prerelease'
+        env:
+          TAG: ${{ steps.prerelease_version.outputs.tag }}
+        run: |
+          git add package.json package-lock.json
+          git commit -m "chore(release): ${TAG}"
+          git tag -a "${TAG}" -m "Release ${TAG}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "${TAG}"
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push RC Docker image
+        if: inputs.mode == 'prerelease'
+        env:
+          TAG: ${{ steps.prerelease_version.outputs.tag }}
+        run: |
+          docker build -t "${IMAGE_REPO}:${TAG}" .
+          docker push "${IMAGE_REPO}:${TAG}"
+
+      - name: Generate RC release notes with git-cliff
+        if: inputs.mode == 'prerelease'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.prerelease_version.outputs.tag }}
+        run: |
+          git-cliff --config cliff.toml \
+            --github-repo "${{ github.repository }}" \
+            --ignore-tags 'v.*-rc\..*' \
+            --unreleased \
+            --tag "${TAG}" \
+            --strip header \
+            -o /tmp/RELEASE_NOTES.md
+
+      - name: Create GitHub Pre-release
+        if: inputs.mode == 'prerelease'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.prerelease_version.outputs.tag }}
+          name: ${{ steps.prerelease_version.outputs.tag }}
+          body_path: /tmp/RELEASE_NOTES.md
+          prerelease: true
+          make_latest: false
+
+      # =========================================================================
+      # MODE 2: PROMOTE (Zero-rebuild promote of approved RC to Production)
+      # =========================================================================
+      - name: Resolve source RC tag and target Production version
+        if: inputs.mode == 'promote'
+        id: promote_version
+        env:
+          VERSION_OVERRIDE: ${{ inputs.version_override }}
+        run: |
+          RAW_OVERRIDE="$(echo "${VERSION_OVERRIDE}" | xargs)"
+          if [[ -n "${RAW_OVERRIDE}" ]]; then
+            RC_VER="${RAW_OVERRIDE#v}"
+          else
+            RC_VER="$(node -p "require('./package.json').version")"
+          fi
+
+          if [[ ! "${RC_VER}" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-rc\.[0-9]+$ ]]; then
+            echo "::error::Source version '${RC_VER}' is not an '-rc.N' pre-release. Run 'prerelease' mode first or pass an explicit source RC tag (e.g. 'v2.2.0-rc.1') in version_override."
+            exit 1
+          fi
+
+          CLEAN_VERSION="${BASH_REMATCH[1]}"
+          RC_TAG="v${RC_VER}"
+          CLEAN_TAG="v${CLEAN_VERSION}"
+
+          if [[ "${RC_TAG}" == "${CLEAN_TAG}" ]]; then
+            echo "::error::Source RC tag '${RC_TAG}' must differ from target tag '${CLEAN_TAG}'."
+            exit 1
+          fi
+
+          if ! git rev-parse "refs/tags/${RC_TAG}" >/dev/null 2>&1; then
+            echo "::error::Source RC tag '${RC_TAG}' does not exist in git tags."
+            exit 1
+          fi
+
+          if git rev-parse "refs/tags/${CLEAN_TAG}" >/dev/null 2>&1; then
+            echo "::error::Target production tag '${CLEAN_TAG}' already exists."
+            exit 1
+          fi
+
+          echo "rc_tag=${RC_TAG}" >> "$GITHUB_OUTPUT"
+          echo "clean_version=${CLEAN_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "clean_tag=${CLEAN_TAG}" >> "$GITHUB_OUTPUT"
+          echo "Promoting ${RC_TAG} -> ${CLEAN_TAG}"
+
+      - name: Set up Docker Buildx
+        if: inputs.mode == 'promote'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Re-tag approved RC OCI image manifest in GHCR (zero rebuild)
+        if: inputs.mode == 'promote'
+        env:
+          RC_TAG: ${{ steps.promote_version.outputs.rc_tag }}
+          CLEAN_TAG: ${{ steps.promote_version.outputs.clean_tag }}
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == "main" ]]; then
+            docker buildx imagetools create \
+              -t "${IMAGE_REPO}:${CLEAN_TAG}" \
+              -t "${IMAGE_REPO}:latest" \
+              "${IMAGE_REPO}:${RC_TAG}"
+          else
+            docker buildx imagetools create \
+              -t "${IMAGE_REPO}:${CLEAN_TAG}" \
+              "${IMAGE_REPO}:${RC_TAG}"
+          fi
+
+      - name: Update package version and generate consolidated CHANGELOG.md
+        if: inputs.mode == 'promote'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLEAN_VERSION: ${{ steps.promote_version.outputs.clean_version }}
+          CLEAN_TAG: ${{ steps.promote_version.outputs.clean_tag }}
+        run: |
+          npm version "${CLEAN_VERSION}" --no-git-tag-version
+
+          git-cliff --config cliff.toml \
+            --github-repo "${{ github.repository }}" \
+            --ignore-tags 'v.*-rc\..*' \
+            --unreleased \
+            --tag "${CLEAN_TAG}" \
+            --strip header \
+            -o /tmp/RELEASE_NOTES.md
+
+          if [[ -f CHANGELOG.md ]]; then
+            git-cliff --config cliff.toml \
+              --github-repo "${{ github.repository }}" \
+              --ignore-tags 'v.*-rc\..*' \
+              --unreleased \
+              --tag "${CLEAN_TAG}" \
+              --prepend CHANGELOG.md
+          else
+            git-cliff --config cliff.toml \
+              --github-repo "${{ github.repository }}" \
+              --ignore-tags 'v.*-rc\..*' \
+              --unreleased \
+              --tag "${CLEAN_TAG}" \
+              -o CHANGELOG.md
+          fi
+
+      - name: Commit CHANGELOG.md and version bump, tag, and push
+        if: inputs.mode == 'promote'
+        env:
+          CLEAN_TAG: ${{ steps.promote_version.outputs.clean_tag }}
+        run: |
+          git add package.json package-lock.json CHANGELOG.md
+          git commit -m "chore(release): ${CLEAN_TAG}"
+          git tag -a "${CLEAN_TAG}" -m "Release ${CLEAN_TAG}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "${CLEAN_TAG}"
+
+      - name: Create Official GitHub Release
+        if: inputs.mode == 'promote'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.promote_version.outputs.clean_tag }}
+          name: ${{ steps.promote_version.outputs.clean_tag }}
+          body_path: /tmp/RELEASE_NOTES.md
+          prerelease: false
+          make_latest: ${{ github.ref_name == 'main' && 'true' || 'legacy' }}
