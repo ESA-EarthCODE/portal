@@ -180,13 +180,18 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.prerelease_version.outputs.tag }}
         run: |
+          PREV_STABLE="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+          RANGE_ARGS=()
+          if [[ -n "${PREV_STABLE}" ]]; then
+            RANGE_ARGS+=("${PREV_STABLE}..HEAD")
+          fi
           git-cliff --config cliff.toml \
             --github-repo "${{ github.repository }}" \
             --ignore-tags 'v.*-rc\..*' \
-            --unreleased \
             --tag "${TAG}" \
             --strip header \
-            -o /tmp/RELEASE_NOTES.md
+            -o /tmp/RELEASE_NOTES.md \
+            "${RANGE_ARGS[@]}"
 
       - name: Create GitHub Pre-release
         if: inputs.mode == 'prerelease'
@@ -273,28 +278,34 @@ jobs:
         run: |
           npm version "${CLEAN_VERSION}" --no-git-tag-version
 
+          PREV_STABLE="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+          RANGE_ARGS=()
+          if [[ -n "${PREV_STABLE}" ]]; then
+            RANGE_ARGS+=("${PREV_STABLE}..HEAD")
+          fi
+
           git-cliff --config cliff.toml \
             --github-repo "${{ github.repository }}" \
             --ignore-tags 'v.*-rc\..*' \
-            --unreleased \
             --tag "${CLEAN_TAG}" \
             --strip header \
-            -o /tmp/RELEASE_NOTES.md
+            -o /tmp/RELEASE_NOTES.md \
+            "${RANGE_ARGS[@]}"
 
           if [[ -f CHANGELOG.md ]]; then
             git-cliff --config cliff.toml \
               --github-repo "${{ github.repository }}" \
               --ignore-tags 'v.*-rc\..*' \
-              --unreleased \
               --tag "${CLEAN_TAG}" \
-              --prepend CHANGELOG.md
+              --prepend CHANGELOG.md \
+              "${RANGE_ARGS[@]}"
           else
             git-cliff --config cliff.toml \
               --github-repo "${{ github.repository }}" \
               --ignore-tags 'v.*-rc\..*' \
-              --unreleased \
               --tag "${CLEAN_TAG}" \
-              -o CHANGELOG.md
+              -o CHANGELOG.md \
+              "${RANGE_ARGS[@]}"
           fi
 
       - name: Commit CHANGELOG.md and version bump, tag, and push

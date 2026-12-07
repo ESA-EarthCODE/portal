@@ -37,10 +37,16 @@ body = """
 
 {%- if github is defined and github.contributors %}
 {%- set new_contributors = github.contributors | filter(attribute="is_first_time", value=true) %}
-{%- if new_contributors | length != 0 %}
+{%- set human_contributors = [] %}
+{%- for contributor in new_contributors %}
+  {%- if not (contributor.username is ending_with("[bot]")) %}
+    {%- set_global human_contributors = human_contributors | concat(with=contributor) %}
+  {%- endif %}
+{%- endfor %}
+{%- if human_contributors | length != 0 %}
 
 ## New Contributors
-{% for contributor in new_contributors -%}
+{% for contributor in human_contributors -%}
   * @{{ contributor.username }} made their first contribution
     {%- if contributor.pr_number %} in [#{{ contributor.pr_number }}]({{ self::remote_url() }}/pull/{{ contributor.pr_number }}){% endif %}
 {% endfor -%}
