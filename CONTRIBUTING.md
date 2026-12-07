@@ -105,3 +105,26 @@ If `main` / Staging currently has unapproved `v2.2.0-rc.N` changes and an urgent
    - First run `mode: prerelease` (`bump: patch`) to cut `v2.1.14-rc.1` (and optionally test via `deploy:testing` if Staging is occupied by `v2.2.0-rc.N`).
    - Then run `mode: promote` on `hotfix/2.1.14` to promote `v2.1.14` to Production (note: `hotfix/*` promotions do not overwrite `:latest` and set GitHub Release `make_latest: legacy` if `main` is ahead).
 4. Cherry-pick the hotfix commit(s) back into `main` and cut the next `-rc` on `main`.
+
+---
+
+## 5. Security Auditing & Dependency Updates
+
+### A. Grouped Dependabot Updates (`.github/dependabot.yml`)
+To keep base images, dependencies, and CI actions patched with minimal review toil:
+- **Docker (`weekly`, `chore(deps)`):** Checks `Dockerfile` weekly so patched `nginx` Alpine tags land promptly.
+- **npm (`monthly`, `chore(deps)`):** Bundles routine `minor` and `patch` updates into a single monthly `npm-minor-and-patch` Pull Request, while GitHub **Dependabot security updates** still open immediate PRs whenever a security advisory affects a dependency.
+- **GitHub Actions (`monthly`, `ci(deps)`):** Bundles workflow action updates into a single monthly `github-actions` Pull Request.
+
+### B. Automated Security Audit Workflow (`.github/workflows/security.yml`)
+The **Security Audit** workflow enforces runtime dependency and container security without disrupting content editors:
+- **Path-Scoped + Weekly Schedule:** Runs on pushes/PRs touching `Dockerfile`, `package.json`, `package-lock.json`, or `.github/workflows/security.yml`, on a weekly schedule (**Mondays 06:00 UTC**), and via manual `workflow_dispatch`. Pure Markdown/blog/content PRs are never slowed down or blocked by unrelated upstream CVE database updates.
+- **Checks Enforced:**
+  1. `npm audit --omit=dev --audit-level=high` — Audits production dependencies for `HIGH`/`CRITICAL` advisories (excluding build-only `devDependencies` noise).
+  2. **Hardened Container Build & Trivy Scan** — Builds the production Docker image (which runs `apk upgrade --no-cache` to pull the latest Alpine OS security patches), uploads a Trivy SARIF report to **GitHub Security → Code scanning**, and fails the run if any fixable `HIGH` or `CRITICAL` OS/library CVE is present.
+
+### C. Recommended GitHub Repository Security Settings
+Maintainers should ensure the following one-time toggles are enabled under **Settings → Code security**:
+- **Dependabot alerts** and **Dependabot security updates**
+- **Secret scanning** and **Push protection**
+- **CodeQL analysis** (*Default setup* for JavaScript/TypeScript)

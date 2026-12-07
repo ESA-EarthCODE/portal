@@ -10,8 +10,9 @@ This document provides repository-specific context, constraints, and operational
 - **Key Directories:**
   - `pages/` — Markdown content pages, JSON data (`integrated-platforms.json`), blog posts (`pages/blog/`), community pages (`pages/community/`), data collections (`pages/data-collections/`), and static assets (`pages/public/`).
   - `.vitepress/` — VitePress site configuration (`config.mjs`) and custom theme/Vue components (`.vitepress/theme/`).
-  - `Dockerfile` — Thin `nginx:alpine` runtime image that copies pre-built `.vitepress/dist/.` into `/usr/share/nginx/html`.
-  - `.github/workflows/` — Standardized GitHub Actions pipelines (`ci.yml`, `deploy-testing.yml`, `release.yml`).
+  - `Dockerfile` — Hardened `nginx:1.31.9-alpine` runtime image (`apk upgrade --no-cache`, port 80 preserved for Kubernetes Flux `default.conf` mount) that copies pre-built `.vitepress/dist/.` into `/usr/share/nginx/html`.
+  - `.github/dependabot.yml` — Low-noise grouped Dependabot configuration (`docker` weekly, `npm` minor/patch grouped monthly, `github-actions` grouped monthly).
+  - `.github/workflows/` — Standardized GitHub Actions pipelines (`ci.yml`, `security.yml`, `deploy-testing.yml`, `release.yml`).
   - `cliff.toml` — `git-cliff` changelog and release-notes configuration.
 
 ---
@@ -40,6 +41,7 @@ npm run build
   - Note: `cliff.toml` sets `filter_unconventional = false` so non-conventional content commits from web editors are preserved under *Content & Other Updates*. Do not set `filter_unconventional = true`.
 - **Workflows:**
   - `ci.yml` — Runs `npm ci && npm run build` on pushes to `main` and all PRs.
+  - `security.yml` — Runs `npm audit --omit=dev --audit-level=high` and Trivy container CVE scanning (uploading SARIF to GitHub Code Scanning and failing on fixable `HIGH`/`CRITICAL` CVEs) on `Dockerfile`/dependency changes, weekly Mondays 06:00 UTC, and `workflow_dispatch`.
   - `deploy-testing.yml` — Triggered when a collaborator applies the `deploy:testing` label to a PR (or via `workflow_dispatch`). Builds and pushes `ghcr.io/esa-earthcode/portal:testing-<unix-timestamp>` for the shared Testing environment.
   - `release.yml` — Manual `workflow_dispatch` workflow on `main` or `hotfix/*`:
     - `mode: prerelease` cuts `vX.Y.Z-rc.N`, builds & pushes the GHCR image once, and publishes a GitHub Pre-release (auto-deployed to Staging).
