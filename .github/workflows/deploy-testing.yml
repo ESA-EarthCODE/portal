@@ -1,0 +1,117 @@
+name: Deploy to Testing
+
+on:
+  pull_request_target:
+    types:
+      - labeled
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Optional PR number to deploy (leave empty to deploy the selected branch)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+  pull-requests: write
+
+env:
+  IMAGE_REPO: ghcr.io/esa-earthcode/portal
+
+jobs:
+  deploy-testing:
+    name: Build & Push Testing Image
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request_target' && github.event.label.name == 'deploy:testing')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout PR head (pull_request_target)
+        if: github.event_name == 'pull_request_target'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Checkout selected branch (workflow_dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Fetch and checkout PR head (workflow_dispatch with pr_number)
+        if: github.event_name == 'workflow_dispatch' && inputs.pr_number != ''
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          if [[ ! "${PR_NUMBER}" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid pr_number '${PR_NUMBER}'. Must be a numeric PR number."
+            exit 1
+          fi
+          git fetch origin "refs/pull/${PR_NUMBER}/head"
+          git checkout FETCH_HEAD
+
+      - name: Compute image tag and commit metadata
+        id: meta
+        run: |
+          TS="$(date +%s)"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          TAG="testing-${TS}"
+          echo "timestamp=${TS}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build VitePress site
+        run: npm run build
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push Testing Docker image
+        env:
+          IMAGE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          docker build -t "${IMAGE_REPO}:${IMAGE_TAG}" .
+          docker push "${IMAGE_REPO}:${IMAGE_TAG}"
+
+      - name: Comment on Pull Request
+        if: github.event_name == 'pull_request_target' || inputs.pr_number != ''
+        uses: actions/github-script@v7
+        env:
+          PR_NUM: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.number || inputs.pr_number }}
+          SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+          IMAGE_TAG: ${{ steps.meta.outputs.tag }}
+        with:
+          script: |
+            const issueNumber = Number(process.env.PR_NUM);
+            const shortSha = process.env.SHORT_SHA;
+            const imageTag = process.env.IMAGE_TAG;
+            const body = [
+              `🚀 **Testing Deployment Triggered**`,
+              ``,
+              `Commit \`${shortSha}\` was built and pushed as \`${imageTag}\` and will be live on the internal **Testing** environment in ~1 minute.`,
+              ``,
+              `> **Note:** **Testing** is a shared preview environment that can be overwritten when another branch or pull request is deployed. After pushing new commits, remove and re-add the \`deploy:testing\` label to refresh it.`
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              body
+            });
