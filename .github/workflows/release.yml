@@ -50,14 +50,14 @@ jobs:
           fi
 
       - name: Checkout repository with full history
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           fetch-depth: 0
           fetch-tags: true
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "20"
           cache: "npm"
@@ -195,7 +195,7 @@ jobs:
 
       - name: Create GitHub Pre-release
         if: inputs.mode == 'prerelease'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.prerelease_version.outputs.tag }}
           name: ${{ steps.prerelease_version.outputs.tag }}
@@ -250,7 +250,7 @@ jobs:
 
       - name: Set up Docker Buildx
         if: inputs.mode == 'promote'
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Re-tag approved RC OCI image manifest in GHCR (zero rebuild)
         if: inputs.mode == 'promote'
@@ -321,7 +321,7 @@ jobs:
 
       - name: Create Official GitHub Release
         if: inputs.mode == 'promote'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.promote_version.outputs.clean_tag }}
           name: ${{ steps.promote_version.outputs.clean_tag }}
