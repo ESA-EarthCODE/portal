@@ -9,18 +9,21 @@ The EarthCODE community portal provides an entry point to collaborative Earth sy
 ## Quick Start (Local Development)
 
 ### Using Node.js (Node 20+)
+
 ```bash
 npm ci
 npm run dev
 ```
 
 Build and preview the production static site:
+
 ```bash
 npm run build
 npm run preview
 ```
 
 ### Using Docker
+
 ```bash
 docker run -it --rm -v ./:/d/ -p 127.0.0.1:5173:5173 node:20 bash
 cd /d/

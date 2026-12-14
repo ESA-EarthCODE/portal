@@ -5,6 +5,7 @@ This document provides repository-specific context, constraints, and operational
 ---
 
 ## 1. Project Overview & Architecture
+
 - **Production URL:** [https://earthcode.esa.int](https://earthcode.esa.int)
 - **Stack:** [VitePress](https://vitepress.dev/) (`vitepress` + Vue 3), `@eox/pages-theme-esa`, `@eox/esa-ui`, and `@eox/storytelling`.
 - **Key Directories:**
@@ -18,6 +19,7 @@ This document provides repository-specific context, constraints, and operational
 ---
 
 ## 2. Public Repository Privacy Constraint
+
 - This repository is **PUBLIC on GitHub**.
 - **NEVER** commit, hardcode, or mention internal Testing or Staging URLs, internal cluster hostnames, or private GitLab repository URLs anywhere in code, workflows, PR comments, commit messages, or documentation.
 - Refer to the **Testing** and **Staging** environments conceptually by name only, and link exclusively to the public Production URL (`https://earthcode.esa.int`).
@@ -25,20 +27,24 @@ This document provides repository-specific context, constraints, and operational
 ---
 
 ## 3. Local Build & Verification Rules
+
 Before committing or opening a PR, always run:
+
 ```bash
 npm ci
 npm run build
 ```
+
 - `npm run build` compiles VitePress into `.vitepress/dist` and catches invalid YAML frontmatter, broken Vue template expressions in Markdown, and missing imports.
 - **Docker Build Note:** Because `Dockerfile` copies `.vitepress/dist/.` directly into Nginx, `npm ci && npm run build` **must always be executed before `docker build`**.
 
 ---
 
 ## 4. Branching, Commits & CI/CD Conventions
+
 - **Single Default Branch:** Target all Pull Requests against `main`. Do not create or push to long-lived `staging` or `testing` branches.
 - **Conventional Commits:** Prefix commits and PR titles with `feat:`, `fix:`, `docs:`, `refactor:`, `perf:`, `chore:`, or `ci:`.
-  - Note: `cliff.toml` sets `filter_unconventional = false` so non-conventional content commits from web editors are preserved under *Content & Other Updates*. Do not set `filter_unconventional = true`.
+  - Note: `cliff.toml` sets `filter_unconventional = false` so non-conventional content commits from web editors are preserved under _Content & Other Updates_. Do not set `filter_unconventional = true`.
 - **Workflows:**
   - `ci.yml` — Runs `npm ci && npm run build` on pushes to `main` and all PRs.
   - `security.yml` — Runs `npm audit --omit=dev --audit-level=high` and Trivy container CVE scanning (uploading SARIF to GitHub Code Scanning and failing on fixable `HIGH`/`CRITICAL` CVEs) on `Dockerfile`/dependency changes, weekly Mondays 06:00 UTC, and `workflow_dispatch`.
