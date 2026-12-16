@@ -17,6 +17,7 @@ feature: true
 <p align="center">
 <img src="/img/Hackathon_group_photo.jpg">
 </p>
+
 _Participants of the EarthCODE Hackathon 2026 at ESA ESRIN._
 
 At the [ESA EarthCODE Hackathon 2026](https://esa-earthcode.github.io/2026-earthcode-hackathon/), researchers and developers came together for an intensive period of collaboration, experimentation, and discovery to put open science into practice. Over the course of the event, they explored everything from forest biomass and polar energy budgets to scientific uncertainty and reproducible workflows.
@@ -30,6 +31,7 @@ Some projects focused on applying existing technologies to scientific questions,
 <p align="center">
 <img src="/img/Hackathon_teams_working.jpg">
 </p>
+
 _EarthCODE Hackathon 2026 participants hard at work._
 
 ## Open science in practice
@@ -46,6 +48,7 @@ At the same time, participants highlighted the importance of flexibility, with s
 <p align="center">
 <img src="/img/Hackathon_teams_Socialising.jpeg">
 </p>
+
 _Making new connections during the Hackathon._
 
 ## More than a technical challenge
