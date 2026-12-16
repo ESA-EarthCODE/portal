@@ -63,6 +63,7 @@ Looking forward, we have gathered numerous ideas from this first Hackathon, both
 <p align="center">
 <img src="/img/Hackathon_organisers.jpeg">
 </p>
+
 _EarthCODE Hackathon 2026 organisers and helpers._
 
 ## Thank you!
