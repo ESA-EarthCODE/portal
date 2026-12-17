@@ -1,6 +1,5 @@
-
 ---
-date: 2026-12-16
+date: 2026-12-17
 title: Hackathon Beyond the Data
 image: img/EarthCODE_hackathon_kv_3c_260811.jpg
 feature: true
