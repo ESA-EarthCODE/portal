@@ -53,8 +53,8 @@ layout: page
     description="The EarthCODE Hackathon will bring together Ocean, Carbon and Polar scientists, experts in FAIR data and workflow engineering, and open source developers to focus on the creation and enhancement of thematic, analysis ready data collections, built from scientific project outputs."
     date="30.11-04.12.2026 | ESA ESRIN, Italy"
     action="Event Details"
-    tag="Upcoming"
-    tag-color="#2f847c"
+    tag="Past"
+    tag-color="slategrey"
     link="https://earthcode.esa.int/blog/Hackathon-2026"
   ></esa-card>
    <esa-card
