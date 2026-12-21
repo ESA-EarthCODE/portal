@@ -34,7 +34,7 @@ The public data stores can be accessed directly over HTTPS. The [land-ice](https
 | **Scientific scope** | Land-ice geometry and dynamics, ice-shelf change, sea-ice state and ocean-surface conditions |
 | **Temporal coverage** | Varies by source dataset, including static layers and time series from the 1990s to the 2020s |
 | **Spatial resolution** | Land ice: 100 m in EPSG:3031; sea ice and ocean surface: 12.5 km in EPSG:6932 |
-| **Source datasets** | 14 core datasets: 10 land-ice datasets and 4 sea-ice and ocean-surface datasets |
+| **Source datasets** | 15 datasets: 11 land-ice datasets and 4 sea-ice and ocean-surface datasets |
 | **Data formats** | Cloud-optimised GeoZarr and GeoParquet |
 
 </section>
@@ -53,6 +53,7 @@ The land-ice datacube combines data describing Antarctic topography, ice thickne
 
 #### Source Datasets
 
+- **AI4AIS Larsen C cube:** ice velocity, surface elevation, melt and other variables for the Larsen C Ice Shelf. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/ai4ais-larsen-c-ice-shelf-cube/collection).
 - **Ice-shelf basal melt:** basal melt rate and ice-shelf time series. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/antarctic-ice-shelf-melt-rates/collection).
 - **BedMachine Antarctica:** bed elevation, surface elevation, ice thickness and masks. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/bedrock-topography-antarctica-bedmachine/collection).
 - **Calving fronts:** time-varying coastline and calving-front masks. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/antarctic-ice-shelf-calving-fronts/collection).
@@ -62,7 +63,7 @@ The land-ice datacube combines data describing Antarctic topography, ice thickne
 - **Surface-elevation change:** elevation-change rates and uncertainties. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/sec-antarctic-ice-sheet/collection).
 - **Subglacial lakes:** active lake boundaries and surface-elevation change. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/subglacial-lakes-boundries/collection).
 - **Supraglacial lakes:** lake and channel extent. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/supraglacial-lakes-west-4dantarctica/collection).
-- **5DAIS** maps open meltwater and slush during the Antarctic melt season. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/5dais/collection).
+- **5DAIS** maps open meltwater and slush during the Antarctic melt season. [Access notebook](https://github.com/ESA-EarthCODE/polar_hackathon/blob/main/1_Datasets/5dais/access.ipynb).
 
 ### Antarctic Sea-Ice and Ocean-Surface Datacube
 
@@ -77,7 +78,7 @@ The sea-ice and ocean-surface datacube brings together sea-ice thickness, concen
 - **CS+AO Southern Ocean sea-ice thickness:** sea-ice thickness, concentration, freeboard, snow depth and related quality variables. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/southern-ocean-sit-from-cryosat-2/collection).
 - **SOFRESH sea-surface salinity:** sea-surface salinity and uncertainty. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/sofresh-sea-surface-salinity/collection).
 - **ALBATROS tidal elevation:** CryoSat-2 tidal-elevation predictions. [View in the Open Science Catalog](https://opensciencedata.esa.int/products/tidal-elevation-cryosat2-2019/collection).
-- **SO-SIMBA** provides monthly sea-ice thickness, snow depth and their uncertainties. [View in the Open Science Catalog](https://opensciencedata.esa.int/projects/so-simba/collection).
+- **SO-SIMBA** provides daily sea-ice thickness, snow depth and their uncertainties, with monthly summaries in the cube. [View in the Open Science Catalog](https://opensciencedata.esa.int/projects/so-simba/collection).
 
 </section>
 
@@ -99,9 +100,10 @@ Read the [Antarctica Datacube Hackathon summary](https://earthcode.esa.int/blog/
 
 ## Access and Explore
 
-- **Explore the dashboard:** Link TBD.
+- **Explore the dashboard:** [view the ESA Antarctica Datacube](https://esa-earthcode.github.io/earthcode-dashboard/explore/?indicator=antarctica_cube&x=-59.9192&y=-86.5101&z=4.8073&datetime=2023-03-01&template=expert).
 - **Get started:** [open the land-ice notebook](https://esa-earthcode.github.io/polar_hackathon/remote-cube-access/) or [open the sea-ice notebook](https://esa-earthcode.github.io/polar_hackathon/remote-sea-cube-access/).
-- **View the collection in the Open Science Catalog:** Link TBD.
+- **View the collections in the Open Science Catalog:** [Antarctic land ice](https://opensciencedata.esa.int/data-collections/antarctic-land/collection) and [Antarctic sea ice](https://opensciencedata.esa.int/data-collections/antarctic-sea/collection).
+- **STAC collections (JSON):** [Antarctic land ice](https://esa-earthcode.github.io/open-science-catalog-metadata/data-collections/antarctic-land/collection.json) and [Antarctic sea ice](https://esa-earthcode.github.io/open-science-catalog-metadata/data-collections/antarctic-sea/collection.json).
 - **View the source datasets:** [browse the dataset overview and access examples](https://esa-earthcode.github.io/polar_hackathon/datasets-sumary/).
 - **Extend the collection:** [follow the build-a-cube example](https://esa-earthcode.github.io/polar_hackathon/build-single-cube-demo/).
 - **Visit the Science Cluster:** [learn about the ESA Polar Science Cluster and other Science Clusters](https://earthcode.esa.int/community/scientists/science-clusters).
