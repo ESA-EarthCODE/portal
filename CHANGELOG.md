@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2.1.15] - 2026-12-29
+## What's Changed
+
+### 🔧 Maintenance & CI
+* adding collections and fixing links by @sunnydean in [#218](https://github.com/ESA-EarthCODE/portal/pull/218)
+
+
+
+**Full Changelog**: https://github.com/ESA-EarthCODE/portal/compare/v2.1.14...v2.1.15
 ## [v2.1.14] - 2026-12-17
 ## What's Changed
 
