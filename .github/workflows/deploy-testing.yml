@@ -1,7 +1,7 @@
 name: Deploy to Testing
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - labeled
   workflow_dispatch:
@@ -25,16 +25,17 @@ jobs:
     name: Build & Push Testing Image
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request_target' && github.event.label.name == 'deploy:testing')
+      (github.event_name == 'pull_request' &&
+       github.event.label.name == 'deploy:testing' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
-      - name: Checkout PR head (pull_request_target)
-        if: github.event_name == 'pull_request_target'
+      - name: Checkout PR head (pull_request)
+        if: github.event_name == 'pull_request'
         uses: actions/checkout@v7
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Checkout selected branch (workflow_dispatch)
@@ -90,10 +91,10 @@ jobs:
           docker push "${IMAGE_REPO}:${IMAGE_TAG}"
 
       - name: Comment on Pull Request
-        if: github.event_name == 'pull_request_target' || inputs.pr_number != ''
+        if: github.event_name == 'pull_request' || inputs.pr_number != ''
         uses: actions/github-script@v9
         env:
-          PR_NUM: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.number || inputs.pr_number }}
+          PR_NUM: ${{ github.event_name == 'pull_request' && github.event.pull_request.number || inputs.pr_number }}
           SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
           IMAGE_TAG: ${{ steps.meta.outputs.tag }}
         with:
