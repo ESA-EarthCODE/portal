@@ -5,10 +5,10 @@
   "author": "EOX",
   "license": "ISC",
   "devDependencies": {
-    "@eox/eslint-config": "^2.2.0",
+    "@eox/eslint-config": "^2.3.0",
     "@eox/pages-theme-esa": "0.8.5",
     "vitepress": "^1.6.4",
-    "vue": "^3.5.13"
+    "vue": "^3.5.48"
   },
   "scripts": {
     "dev": "vitepress dev --host",
